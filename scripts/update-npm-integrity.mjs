@@ -5,9 +5,9 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 
-const [version, ...extensionDirs] = process.argv.slice(2);
-if (!/^\d+\.\d+\.\d+$/.test(version ?? "") || extensionDirs.length === 0) {
-  throw new Error("usage: scripts/update-npm-integrity.mjs <version> <extension-dir>...");
+const [version] = process.argv.slice(2);
+if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) {
+  throw new Error("usage: scripts/update-npm-integrity.mjs <version>");
 }
 
 const npm = process.env.NPM || "npm";
@@ -61,6 +61,3 @@ function updateLock(lockPath, packageNamesToUpdate) {
 }
 
 updateLock("package-lock.json", packageNames);
-for (const extensionDir of extensionDirs) {
-  updateLock(`${extensionDir}/package-lock.json`, packageNames);
-}

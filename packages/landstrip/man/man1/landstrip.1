@@ -64,7 +64,10 @@ The report prints the seed first and replay commands (including a shrunk
 blob when available) for each failure.
 Exits 0 when every scenario passes and 1 otherwise.
 .It Cm windows install
-Install restricted-user isolation; requires elevation.
+Install restricted-user isolation; elevation must use the requesting Windows
+account, not another administrator's credentials.
+After upgrading from a release with restricted-user installation version 2,
+stop older Landstrip processes and reinstall to remove stale firewall permits.
 .It Cm windows prepare-appcontainer
 Prepare null-device and root directory lookup access for standard AppContainer
 and LPAC; requires elevation and verifies both modes.
@@ -276,9 +279,11 @@ permits listed pathname sockets and
 permits all pathname Unix sockets, independently of
 .Va allowNetwork .
 Windows supports neither local binding nor Unix socket policy.
-AppContainer permits loopback TCP to the declared proxy ports.
-Restricted-user mode adds per-run loopback permits for the same ports, so an
-undeclared port stays closed even inside the installed proxy port range.
+AppContainer rejects per-port TCP policy; the separate
+.Va windows.allowLoopback
+opt-in exempts the container from loopback isolation without a port limit.
+Restricted-user mode allows loopback TCP only to the proxy ports declared for
+the current run, even inside the installed proxy port range.
 .Va allowNetwork
 permits general IP networking without relaxing Unix socket, filesystem, or
 escape-prevention rules.
@@ -337,6 +342,18 @@ All three backends mediate filesystem and network system calls, report denials a
 interactive
 .Fl -trap
 queries, and block service-manager sockets and io_uring.
+In the container backend, brokered blocking opens of a FIFO for reading
+or writing alone fail with
+.Er EOPNOTSUPP ;
+nonblocking and read-write FIFO opens are unaffected.
+A brokered nonexclusive create can return
+.Er EAGAIN
+if another task creates the entry during resolution; the caller can retry.
+In the machine backend, process-style
+.Fn clone
+supports only
+.Dv SIGCHLD
+as the exit signal.
 .It macOS
 Seatbelt fixes the profile at startup.
 .Va macos.allowTrustd ,

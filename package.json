@@ -2,7 +2,7 @@
   "name": "landstrip-monorepo",
   "version": "0.22.8",
   "private": true,
-  "description": "Monorepo for Landstrip sandbox and extensions",
+  "description": "Monorepo for Landstrip sandbox",
   "license": "Apache-2.0 AND LGPL-2.1-or-later",
   "homepage": "https://github.com/landstrip/landstrip#readme",
   "repository": {
@@ -13,10 +13,7 @@
     "url": "https://github.com/landstrip/landstrip/issues"
   },
   "workspaces": [
-    "packages/*"
-  ],
-  "scripts": {
-    "ci:extensions": "bash scripts/test-extensions.sh",
-    "ci:extensions:local": "bash scripts/test-extensions.sh --local-root"
-  }
+    "packages/landstrip-api",
+    "packages/landstrip-cli"
+  ]
 }

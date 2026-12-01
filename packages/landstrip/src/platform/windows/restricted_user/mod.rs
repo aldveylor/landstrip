@@ -35,6 +35,18 @@ pub(super) fn execute(
     let store = state::StateStore::locate()
         .map_err(|source| Error::sandbox_setup(Mechanism::Windowsuser, source))?;
     let lease = lease::Lease::acquire(&store, installation, network_mode)?;
+    // Installation management holds every lease while it removes the WFP
+    // boundary. A run that read state before removal must not use that snapshot.
+    let current = state::Installation::load_from(&store)
+        .map_err(|source| Error::sandbox_setup(Mechanism::Windowsuser, source))?;
+    if current.id != installation.id {
+        return Err(Error::sandbox_setup(
+            Mechanism::Windowsuser,
+            "restricted-user installation changed while acquiring an account",
+        )
+        .into());
+    }
+    current.ensure_ready()?;
     // Loopback stays closed for the account unless this run's policy names the
     // ports, and then only for as long as the run lasts.
     let permits = match network_mode {
@@ -80,6 +92,7 @@ pub(super) fn execute(
             Err(error)
         }
     };
+    drop(permits);
     let revoke_result = applied_grants.revoke(&lease.account().sid);
     let clear_result = if revoke_result.is_ok() {
         lease
@@ -92,7 +105,6 @@ pub(super) fn execute(
     let exit_code = launch_result?;
     revoke_result?;
     clear_result?;
-    drop(permits);
     Ok(exit_code.cast_signed())
 }
 

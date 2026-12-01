@@ -20,10 +20,6 @@ NODE="${NODE:-node}"
 NPM="${NPM:-npm}"
 
 package_dirs=(npm/* packages/landstrip-cli packages/landstrip-api)
-while IFS= read -r extension_dir; do
-  package_dirs+=("$extension_dir")
-done < <(scripts/test-extensions.sh --list)
-
 archives=()
 for package_dir in "${package_dirs[@]}"; do
   [[ -f "$package_dir/package.json" ]] || { printf 'missing %s/package.json\n' "$package_dir" >&2; exit 1; }

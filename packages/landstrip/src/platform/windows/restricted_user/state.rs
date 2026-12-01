@@ -4,7 +4,7 @@
 //! Persistent installation state and DPAPI-protected account credentials.
 
 use super::super::win32::{
-    AtomicFile, OsStatus, OwnedLocal, OwnedSecurityDescriptor, ProcessToken, ToWideNul,
+    AtomicFile, NamedMutex, OsStatus, OwnedLocal, OwnedSecurityDescriptor, ProcessToken, ToWideNul,
 };
 use super::account;
 use crate::error::{Error as LandstripError, Mechanism, PolicyViolation};
@@ -28,7 +28,8 @@ use windows_sys::Win32::Security::{
 };
 use zeroize::Zeroize;
 
-pub(super) const INSTALLATION_VERSION: u32 = 2;
+pub(super) const INSTALLATION_VERSION: u32 = 3;
+pub(super) const LEGACY_INSTALLATION_VERSION: u32 = 2;
 const STATE_DIRECTORY: &str = "Landstrip/windows-restricted-user-v1";
 const STATE_FILE: &str = "state.json";
 
@@ -227,6 +228,7 @@ impl StateStore {
     }
 
     pub(super) fn protect_path(&self, path: &Path) -> Result<()> {
+        let _lock = NamedMutex::lock_filesystem_acl().context("acquire filesystem ACL mutex")?;
         let dacl = self
             .owner_security_descriptor()?
             .dacl()
@@ -301,7 +303,10 @@ impl Installation {
             .with_context(|| format!("restricted-user installation state {}", path.display()))?;
         let installation: Self = serde_json::from_slice(&bytes)
             .with_context(|| format!("restricted-user installation state {}", path.display()))?;
-        if installation.version != INSTALLATION_VERSION {
+        if !matches!(
+            installation.version,
+            INSTALLATION_VERSION | LEGACY_INSTALLATION_VERSION
+        ) {
             bail!(
                 "restricted-user installation version {} is unsupported; expected {}; \
                  rerun `landstrip windows install`",
@@ -338,6 +343,13 @@ impl Installation {
     }
 
     pub(super) fn ensure_ready(&self) -> crate::error::Result<()> {
+        if self.version != INSTALLATION_VERSION {
+            return Err(LandstripError::sandbox_setup(
+                Mechanism::Windowsuser,
+                "restricted-user WFP policy needs an upgrade; stop older Landstrip processes \
+                 and rerun `landstrip windows install`",
+            ));
+        }
         if !self.complete {
             return Err(LandstripError::sandbox_setup(
                 Mechanism::Windowsuser,

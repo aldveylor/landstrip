@@ -675,7 +675,9 @@ impl Broker {
         vcpu: &mut BrokerHandle<VcpuFd>,
         thread: &mut ThreadState,
     ) -> Result<ExitKind> {
+        let mut completed_syscall = None;
         loop {
+            let origin = completed_syscall.take();
             if process.denials.is_cancelled() {
                 if let Some(image) = &process.restart_image {
                     if let Some(prepared) = process.finish_native_exec(thread)? {
@@ -695,16 +697,19 @@ impl Broker {
                 process.finish_exec(vcpu.get_mut(), thread)?;
                 continue;
             }
-            if SIGNAL_QUEUE.has_any()
+            // Until the next KVM_RUN completes the trap I/O, RIP can still
+            // point to the syscall stub even though the broker has a result.
+            if (SIGNAL_QUEUE.has_any() || thread.temp_signal_mask.is_some())
                 && let Some(exit) = process.signals.deliver_pending(
                     &process.machine,
                     vcpu.get_mut(),
                     thread,
-                    None,
+                    origin.as_ref(),
                 )?
             {
                 return Ok(exit);
             }
+            thread.temp_signal_mask = None;
             process
                 .machine
                 .sync_tlb(vcpu.get_mut(), &mut thread.tlb_epoch)?;
@@ -721,17 +726,7 @@ impl Broker {
                     process
                         .machine
                         .update_regs(vcpu.get_mut(), &origin, &registers)?;
-                    if (SIGNAL_QUEUE.has_any() || thread.temp_signal_mask.is_some())
-                        && let Some(exit) = process.signals.deliver_pending(
-                            &process.machine,
-                            vcpu.get_mut(),
-                            thread,
-                            Some(&origin),
-                        )?
-                    {
-                        return Ok(exit);
-                    }
-                    thread.temp_signal_mask = None;
+                    completed_syscall = Some(origin);
                 }
                 ExitReason::Interrupted => {
                     if let Some(exit) = process.signals.deliver_pending(
@@ -855,6 +850,12 @@ impl Broker {
         if has_sighand || flags & u64::from(CLONE_FILES | CLONE_FS) != 0 || (has_vm && !is_vfork) {
             return Err(Errno::EINVAL);
         }
+        // The native fork used for process clones can only deliver SIGCHLD.
+        if flags & u64::from(libc::CSIGNAL.cast_unsigned())
+            != u64::from(libc::SIGCHLD.cast_unsigned())
+        {
+            return Err(Errno::EINVAL);
+        }
         Ok(false)
     }
 
@@ -880,7 +881,32 @@ impl Broker {
         let child_regs = registers.child(registers.arguments()[1]);
         let mut child_vcpu = match process.machine.pop_idle_vcpu() {
             Some(recycled) => recycled,
-            None => process.machine.allocate_vcpu()?,
+            None => match process.machine.allocate_vcpu() {
+                Ok(vcpu) => vcpu,
+                Err(error) => {
+                    let errno = error
+                        .downcast_ref::<io::Error>()
+                        .and_then(io::Error::raw_os_error)
+                        .or_else(|| {
+                            error
+                                .downcast_ref::<kvm_ioctls::Error>()
+                                .map(|err| err.errno())
+                        });
+                    if matches!(
+                        errno,
+                        Some(
+                            libc::EAGAIN
+                                | libc::ENOSPC
+                                | libc::ENOMEM
+                                | libc::EMFILE
+                                | libc::ENFILE
+                        )
+                    ) {
+                        return Ok(Errno::EAGAIN.negated());
+                    }
+                    return Err(error);
+                }
+            },
         };
         process
             .machine
@@ -893,9 +919,13 @@ impl Broker {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         threads.live += 1;
 
+        let (vcpu_tx, vcpu_rx) = std::sync::mpsc::sync_channel(1);
         let (ready_tx, ready_rx) = std::sync::mpsc::sync_channel::<u64>(1);
         let worker_process = Arc::clone(process);
         let spawned = std::thread::Builder::new().spawn(move || {
+            let Ok(child_vcpu) = vcpu_rx.recv() else {
+                return Vec::new();
+            };
             let tid = unsafe { libc::gettid() };
             let tid_word = tid.cast_unsigned();
             if flags & u64::from(CLONE_PARENT_SETTID) != 0 {
@@ -920,6 +950,9 @@ impl Broker {
         });
 
         if let Ok(handle) = spawned {
+            vcpu_tx
+                .send(child_vcpu)
+                .map_err(|_| anyhow::anyhow!("guest worker did not accept its vCPU"))?;
             let tid = ready_rx.recv().context("guest worker did not start")?;
             threads.workers.insert(tid);
             threads.handles.retain(|handle| !handle.is_finished());
@@ -927,6 +960,7 @@ impl Broker {
             Ok(tid)
         } else {
             threads.live -= 1;
+            process.machine.recycle_vcpu(child_vcpu);
             Ok(Errno::EAGAIN.negated())
         }
     }
@@ -1226,18 +1260,14 @@ impl Process {
 
     fn terminate_with_error(&self, error: &anyhow::Error) -> ! {
         self.complete_vfork();
-        if let Some(pipe) = &self.error_pipe
-            && let Ok(stream) = pipe.lock()
-        {
-            let formatted = format!("{error:#}");
-            unsafe {
-                let _ = libc::send(
-                    stream.as_raw_fd(),
-                    formatted.as_ptr().cast(),
-                    formatted.len(),
-                    libc::MSG_NOSIGNAL,
-                );
-            }
+        let reported = self.error_pipe.as_ref().is_some_and(|pipe| {
+            let stream = pipe
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            super::send_error(stream.get(), error).is_ok()
+        });
+        if !reported {
+            crate::trap::Trap::from(error).emit_with_fd(None);
         }
         unsafe { libc::_exit(127) }
     }

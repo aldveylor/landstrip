@@ -27,12 +27,6 @@ version_parts() {
   VERSION_C="${BASH_REMATCH[3]}"
 }
 
-extension_dirs=()
-while IFS= read -r extension_dir; do
-  extension_dirs+=("$extension_dir")
-done < <(scripts/test-extensions.sh --list)
-((${#extension_dirs[@]} > 0)) || die "no extension workspaces found"
-
 release_files=(
   packages/landstrip/Cargo.toml
   packages/landstrip/Cargo.lock
@@ -48,10 +42,8 @@ release_files=(
   npm/win32-arm64/package.json
   packages/landstrip/man/man1/landstrip.1
 )
-for package_dir in "${extension_dirs[@]}"; do
-  release_files+=("$package_dir/package.json" "$package_dir/package-lock.json")
-done
 committed=0
+rollback_release_files=0
 signing_check_tag=""
 
 cleanup() {
@@ -61,7 +53,7 @@ cleanup() {
     && git rev-parse --verify --quiet "refs/tags/$signing_check_tag" >/dev/null; then
     git tag -d "$signing_check_tag" >/dev/null 2>&1 || true
   fi
-  if (( status != 0 && !committed )); then
+  if (( status != 0 && rollback_release_files && !committed )); then
     git restore --staged -- "${release_files[@]}" 2>/dev/null || true
     git restore -- "${release_files[@]}" 2>/dev/null || true
   fi
@@ -79,14 +71,17 @@ next_c="$VERSION_C"
 
 branch="$(git symbolic-ref --quiet --short HEAD 2>/dev/null)" \
   || die "HEAD is detached; check out a branch before releasing"
-[[ -z "$(git status --porcelain)" ]] \
+worktree_status="$(git status --porcelain)" \
+  || die "cannot check working directory status"
+[[ -z "$worktree_status" ]] \
   || die "working directory is not clean"
 [[ -z "$(git tag -l "$next_ver")" ]] \
   || die "tag $next_ver already exists"
 
-signing_check_tag="landstrip-signing-check-$next_ver-$$"
-[[ -z "$(git tag -l "$signing_check_tag")" ]] \
-  || die "temporary signing-check tag already exists: $signing_check_tag"
+check_tag="landstrip-signing-check-$next_ver-$$"
+[[ -z "$(git tag -l "$check_tag")" ]] \
+  || die "temporary signing-check tag already exists: $check_tag"
+signing_check_tag="$check_tag"
 git tag -s "$signing_check_tag" -m "landstrip release signing check" \
   || die "cannot sign release tags; renew or configure the Git signing key"
 git tag -d "$signing_check_tag" >/dev/null
@@ -98,25 +93,15 @@ version_parts "$core_ver"
 ver_gt "$next_a" "$next_b" "$next_c" "$VERSION_A" "$VERSION_B" "$VERSION_C" \
   || die "$next_ver is not greater than Landstrip $core_ver"
 
-for package_dir in "${extension_dirs[@]}"; do
-  extension_ver="$(node -p "require('./$package_dir/package.json').version")" \
-    || die "cannot find version in $package_dir/package.json"
-  version_parts "$extension_ver"
-  ver_gt "$next_a" "$next_b" "$next_c" "$VERSION_A" "$VERSION_B" "$VERSION_C" \
-    || die "$next_ver is not greater than $package_dir $extension_ver"
-done
 
-core_log_args=(.)
-for package_dir in "${extension_dirs[@]}"; do
-  core_log_args+=(":(exclude)$package_dir")
-done
-core_log="$(git log --first-parent --format='- %s (%an)' --no-merges "$core_ver"..HEAD -- "${core_log_args[@]}")"
+core_log="$(git log --first-parent --format='- %s (%an)' --no-merges "$core_ver"..HEAD -- .)"
 [[ -n "$core_log" ]] || core_log='- No source changes.'
 
-node - "$next_ver" "${extension_dirs[@]}" <<'NODE'
+rollback_release_files=1
+node - "$next_ver" <<'NODE'
 const fs = require('node:fs');
 
-const [nextVersion, ...packageDirs] = process.argv.slice(2);
+const [nextVersion] = process.argv.slice(2);
 const corePackagePaths = [
   'packages/landstrip-cli/package.json',
   'packages/landstrip-api/package.json',
@@ -134,7 +119,6 @@ const corePackages = corePackagePaths.map((packagePath) => [
 const cli = corePackages[0][1];
 const api = corePackages[1][1];
 const cliDependency = cli.name;
-const landstripDependency = api.name;
 
 cli.version = nextVersion;
 api.version = nextVersion;
@@ -150,7 +134,6 @@ const rootData = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 rootData.version = nextVersion;
 fs.writeFileSync('package.json', `${JSON.stringify(rootData, null, 2)}\n`);
 
-const landstripRange = `^${nextVersion}`;
 const platformDependencies = Object.keys(cli.optionalDependencies);
 
 function updateLockedPackage(lock, packageName) {
@@ -164,20 +147,6 @@ function updateLockedPackage(lock, packageName) {
   lockedPackage.resolved =
     `https://registry.npmjs.org/${packageName}/-/${unscopedName}-${nextVersion}.tgz`;
   delete lockedPackage.integrity;
-}
-
-function updateExtensionLock(lock) {
-  updateLockedPackage(lock, cliDependency);
-  updateLockedPackage(lock, landstripDependency);
-  for (const packageName of platformDependencies) updateLockedPackage(lock, packageName);
-
-  const lockedCli = lock.packages[`node_modules/${cliDependency}`];
-  lockedCli.bin = cli.bin;
-  lockedCli.optionalDependencies = { ...cli.optionalDependencies };
-  const lockedApi = lock.packages[`node_modules/${landstripDependency}`];
-  lockedApi.dependencies = { ...api.dependencies };
-  delete lockedApi.bin;
-  delete lockedApi.optionalDependencies;
 }
 
 const rootLockPath = 'package-lock.json';
@@ -204,27 +173,6 @@ delete lockedApi.bin;
 delete lockedApi.optionalDependencies;
 for (const packageName of platformDependencies) updateLockedPackage(rootLock, packageName);
 
-for (const packageDir of packageDirs) {
-  const workspacePackage = rootLock.packages[packageDir];
-  if (!workspacePackage) {
-    throw new Error(`package-lock.json does not contain workspace ${packageDir}`);
-  }
-  workspacePackage.version = nextVersion;
-  workspacePackage.dependencies[landstripDependency] = landstripRange;
-  const packagePath = `${packageDir}/package.json`;
-  const data = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
-  data.version = nextVersion;
-  data.dependencies[landstripDependency] = landstripRange;
-  fs.writeFileSync(packagePath, `${JSON.stringify(data, null, 2)}\n`);
-
-  const lockPath = `${packageDir}/package-lock.json`;
-  const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
-  lock.version = nextVersion;
-  lock.packages[''].version = nextVersion;
-  lock.packages[''].dependencies[landstripDependency] = landstripRange;
-  updateExtensionLock(lock);
-  fs.writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
-}
 fs.writeFileSync(rootLockPath, `${JSON.stringify(rootLock, null, 2)}\n`);
 NODE
 
@@ -244,8 +192,6 @@ sed -E -i.bak "s/^\\.Dd .*/.Dd $date/" packages/landstrip/man/man1/landstrip.1
 rm -f packages/landstrip/man/man1/landstrip.1.bak
 grep -Fxq ".Dd $date" packages/landstrip/man/man1/landstrip.1 \
   || die "failed to update packages/landstrip/man/man1/landstrip.1"
-
-npm run ci:extensions:local
 
 (
   cd packages/landstrip
@@ -275,14 +221,6 @@ landstrip:
 $core_log
 EOF
 
-for package_dir in "${extension_dirs[@]}"; do
-  package_name="$(basename "$package_dir")"
-  package_log="$(git log --format='- %s (%an)' --no-merges "$core_ver"..HEAD -- "$package_dir")"
-  [[ -n "$package_log" ]] || package_log="- Merged $package_name into this repository."
-  {
-    printf '\n%s:\n%s\n' "$package_name" "$package_log"
-  } >>"$release_notes"
-done
 
 printf '\n%s\n' "$sob" >>"$release_notes"
 

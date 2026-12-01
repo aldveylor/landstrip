@@ -14,7 +14,7 @@ pub(crate) mod procfs;
 mod subreaper;
 pub(crate) mod supervise;
 
-use super::namespace::{ForkResult, Launch, NamespaceChild, clear_capabilities};
+use super::namespace::{self, ForkResult, Launch, NamespaceChild, clear_capabilities};
 use super::signals::ForwardSignals;
 use crate::error::{Error as LandstripError, Mechanism};
 use crate::platform::unix::close_inherited_fds;
@@ -43,8 +43,8 @@ use std::process::Command;
 use subreaper::Subreaper;
 use supervise::{NamespaceId, Supervisor, SyscallClass};
 
-enum NotifyStartup<'a> {
-    Ready(BorrowedFd<'a>, NamespaceId),
+enum NotifyStartup {
+    Ready(OwnedFd, NamespaceId),
     Trap(String),
 }
 
@@ -105,7 +105,7 @@ impl NotifySocket {
         Ok(())
     }
 
-    fn receive<'a>(&mut self, subreaper: &'a mut Subreaper) -> Result<NotifyStartup<'a>> {
+    fn receive(&mut self) -> Result<NotifyStartup> {
         let mut marker = [0_u8];
         let mut iov = [IoSliceMut::new(&mut marker)];
         let mut control = nix::cmsg_space!(libc::ucred);
@@ -146,11 +146,13 @@ impl NotifySocket {
                     target
                         .duplicate_fd(RawFd::from_ne_bytes(number))
                         .map_err(|error| {
-                            LandstripError::supervise(io::Error::from_raw_os_error(error.errno()))
+                            let cause =
+                                anyhow::Error::new(io::Error::from_raw_os_error(error.errno()))
+                                    .context("duplicate seccomp listener via pidfd");
+                            LandstripError::supervise(cause.into_boxed_dyn_error())
                         })?;
-                let notify = subreaper.retain_listener(notify);
-                let namespace = NamespaceId::try_from(&TargetProcess::new(Pid::from_raw(sender)))
-                    .map_err(LandstripError::supervise)?;
+                let namespace =
+                    NamespaceId::try_from(&target).map_err(LandstripError::supervise)?;
                 self.socket
                     .write_all(&[0_u8])
                     .map_err(LandstripError::supervise)?;
@@ -266,16 +268,42 @@ impl Sandbox {
         isolation.probe_landlock().map_err(|error| {
             LandstripError::sandbox_setup(Mechanism::Landlock, error.into_boxed_dyn_error())
         })?;
-        Self::probe_seccomp().map_err(|error| {
-            error.downcast::<LandstripError>().unwrap_or_else(|error| {
+        let seccomp_error = |error: anyhow::Error| match error.downcast::<LandstripError>() {
+            Ok(LandstripError::SuperviseFailed { source }) => {
+                LandstripError::sandbox_setup(Mechanism::Seccomp, source)
+            }
+            Ok(error) => error,
+            Err(error) => {
                 LandstripError::sandbox_setup(Mechanism::Seccomp, error.into_boxed_dyn_error())
-            })
-        })
-    }
-
-    fn probe_seccomp() -> Result<()> {
+            }
+        };
         NotificationChannel::ensure_supported()?;
-        FilterSet::probe_listener()
+        if matches!(isolation, Isolation::Shared) {
+            return FilterSet::probe_listener_available().map_err(seccomp_error);
+        }
+        let (mut parent, mut child) = NotifySocket::pair().map_err(seccomp_error)?;
+        // Check the installed listener can actually be copied from the
+        // namespace tool, where ptrace and pidfd_getfd restrictions apply.
+        // Normal execution already performs this handoff during startup.
+        namespace::probe_with(
+            move || {
+                let result = match FilterSet::probe_listener() {
+                    Ok(listener) => child.send_listener(listener.as_fd()),
+                    Err(error) => child.send_trap(&Trap::from(&error)),
+                };
+                if let Err(error) = result {
+                    log::debug!("seccomp listener probe child: {error:#}");
+                }
+            },
+            move || match parent.receive()? {
+                NotifyStartup::Ready(..) => Ok(()),
+                NotifyStartup::Trap(trap) => Err(anyhow::anyhow!("{trap}")),
+            },
+        )
+        .map_err(|error| {
+            LandstripError::sandbox_setup(Mechanism::Namespace, error.into_boxed_dyn_error())
+        })?
+        .map_err(seccomp_error)
     }
 
     #[allow(
@@ -347,15 +375,18 @@ impl Sandbox {
                     }
                 }
 
-                unsafe { libc::_exit(127) }
+                // Successful exec never returns here; keep the program's own
+                // status distinct from a launcher failure.
+                unsafe { libc::_exit(1) }
             }
             Started::Parent(child) => {
                 subreaper.track_descendants();
                 drop(child_sock);
                 let mut signals = ForwardSignals::new(child)
                     .map_err(|error| LandstripError::supervise(error.into_boxed_dyn_error()))?;
-                let result = (|| match parent.receive(&mut subreaper)? {
+                let result = (|| match parent.receive()? {
                     NotifyStartup::Ready(notify, namespace) => {
+                        let notify = subreaper.retain_listener(notify);
                         signals.process_pending()?;
                         Supervisor::new(
                             policy,

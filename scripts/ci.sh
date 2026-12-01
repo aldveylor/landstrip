@@ -20,7 +20,7 @@ require_command() {
   command -v "$1" >/dev/null 2>&1 || die "required command not found: $1"
 }
 
-for command in "$CARGO" "$NODE" "$NPM" bun git; do
+for command in "$CARGO" "$NODE" "$NPM" git; do
   require_command "$command"
 done
 
@@ -84,14 +84,6 @@ for package_dir in "npm/$host_platform" packages/landstrip-cli packages/landstri
 done
 "$NPM" install --package-lock=false --ignore-scripts --no-save "${local_tarballs[@]}"
 $NODE packages/landstrip-cli/bin/landstrip.js --version >/dev/null
-
-export PATH="$repo_root/packages/landstrip/target/debug:$PATH"
-
-printf '==> extension checks\n'
-# test-extensions.sh --local-root rebuilds the host binary, npm-packs the
-# CLI, API, and platform packages, installs each extension workspace, and runs its
-# ci:fmt / ci:lint / ci:check / ci:test scripts.
-"$NPM" run ci:extensions:local
 
 if [[ -n "${CI_MSRV:-}" ]]; then
   version="$(sed -n 's/^[[:space:]]*rust-version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' packages/landstrip/Cargo.toml)"

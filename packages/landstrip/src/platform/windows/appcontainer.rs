@@ -7,12 +7,12 @@ mod doctor;
 
 pub(super) use doctor::{probe_null_device, status};
 
-use super::acl::PathAccessEntry;
+use super::acl::{FILESYSTEM_ACL_LOCK, PathAccessEntry};
 use super::process::{BreakawayError, CommandLine, SandboxJob, SpawnedProcess};
 use super::win32::{LocalSid, NamedMutex, OsStatus, ToWideNul};
 use crate::config::AppContainerMode;
 use crate::error::{Cause, Error as LandstripError, Mechanism, PolicyViolation};
-use crate::policy::{AccessPolicy, ReadAccess};
+use crate::policy::AccessPolicy;
 use anyhow::{Context, Result};
 use std::collections::hash_map::DefaultHasher;
 use std::ffi::{OsStr, OsString, c_void};
@@ -96,6 +96,7 @@ pub(crate) fn execute(
     tool: &OsStr,
     args: &[OsString],
 ) -> Result<i32> {
+    validate_policy(policy)?;
     let moniker = appcontainer_moniker(tool, policy, policy.allow_windows_loopback);
     let profile = AppContainerProfile::new(&moniker, !policy.allow_windows_loopback)?;
     let loopback = if policy.allow_windows_loopback {
@@ -106,18 +107,12 @@ pub(crate) fn execute(
     };
     let grants = GrantedAccess::new(policy, profile.sid())?;
 
-    let grant_network = policy.network_access.is_unrestricted();
-    if !grant_network && !policy.network_access.connect_tcp_ports().is_empty() {
-        log::warn!(
-            "windows: per-port TCP filtering is unavailable; running with no network access"
-        );
-    }
     let exit_code = create_process_in_appcontainer(
         profile.sid(),
         cwd,
         tool,
         args,
-        grant_network,
+        policy.network_access.is_unrestricted(),
         policy.app_container_mode,
     );
 
@@ -129,6 +124,13 @@ pub(crate) fn execute(
     drop(profile);
 
     Ok(exit_code?.cast_signed())
+}
+
+pub(super) fn validate_policy(policy: &AccessPolicy) -> crate::error::Result<()> {
+    if !policy.network_access.connect_tcp_ports().is_empty() {
+        return Err(PolicyViolation::AppContainerTcpPortsUnsupported.into());
+    }
+    Ok(())
 }
 
 fn appcontainer_moniker(tool: &OsStr, policy: &AccessPolicy, loopback: bool) -> String {
@@ -161,23 +163,6 @@ pub(super) struct AppContainerProfile {
 }
 
 impl AppContainerProfile {
-    pub(super) fn validate_policy(policy: &AccessPolicy) -> crate::error::Result<()> {
-        if matches!(policy.read_access, ReadAccess::Unrestricted) {
-            return Err(PolicyViolation::UnrestrictedRead.into());
-        }
-
-        let network = &policy.network_access;
-        if !network.unix_socket_access().is_denied() {
-            return Err(PolicyViolation::UnixSocketUnsupported.into());
-        }
-
-        if !network.is_unrestricted() && network.allows_local_binding() {
-            return Err(PolicyViolation::LocalBindingUnsupported.into());
-        }
-
-        Ok(())
-    }
-
     fn new(moniker: &str, delete_on_drop: bool) -> Result<Self> {
         let moniker = moniker.to_wide_nul();
         let display = "landstrip".to_wide_nul();
@@ -641,7 +626,12 @@ struct GrantedAccess {
 impl Drop for GrantedAccess {
     fn drop(&mut self) {
         for entry in self.entries.iter().rev() {
-            let _ = entry.revoke(self.sid);
+            if let Err((api, error)) = entry.revoke(self.sid) {
+                log::warn!(
+                    "revoke AppContainer access on {}: {api} failed: {error}",
+                    entry.path.display()
+                );
+            }
         }
     }
 }
@@ -650,7 +640,8 @@ fn apply_appcontainer_entry(entry: &PathAccessEntry, sid: PSID) -> Result<()> {
     match entry.apply(sid) {
         Ok(()) => Ok(()),
         Err((api, error))
-            if api != "SetEntriesInAclW"
+            if api != FILESYSTEM_ACL_LOCK
+                && api != "SetEntriesInAclW"
                 && entry.access_mode == GRANT_ACCESS
                 && OsStatus::is_locked(&error) =>
         {

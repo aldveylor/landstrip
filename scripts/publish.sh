@@ -56,29 +56,6 @@ require_command() {
   command -v "$1" >/dev/null 2>&1 || die "required command not found: $1"
 }
 
-# Packages with prepack (bun builds) need local node_modules for lifecycle
-# scripts, so tsc/bun resolve from the package-local .bin.
-prepare_npm_package_build() {
-  local package_dir="$1"
-  local has_prepack
-  local host_platform
-  local host_pkg
-
-  has_prepack="$($NODE -p "Boolean(require('$package_dir/package.json').scripts && require('$package_dir/package.json').scripts.prepack)")"
-  [[ "$has_prepack" == true ]] || return 0
-
-  require_command bun
-  printf 'installing build deps for %s\n' \
-    "$($NODE -p "require('$package_dir/package.json').name")"
-  # Install packed CLI, API, and host binary so unpublished versions resolve locally.
-  host_platform="$($NODE -e 'process.stdout.write(process.platform + "-" + process.arch)')"
-  host_pkg="$workdir/release/capmes-landstrip-$host_platform-$version.tgz"
-  [[ -f "$host_pkg" ]] || die "missing local platform tarball: $host_pkg"
-  $NPM install --prefix "$package_dir" --workspaces=false --package-lock=false --ignore-scripts --no-save \
-    "$host_pkg" "$workdir/release/capmes-landstrip-$version.tgz" \
-    "$workdir/release/capmes-landstrip-api-$version.tgz"
-}
-
 pack_npm_package() {
   local package_dir="$1"
   local package_name package_version archive
@@ -89,7 +66,6 @@ pack_npm_package() {
     || die "$package_name is marked private"
   [[ "$package_version" == "$version" ]] \
     || die "$package_name version $package_version does not match $version"
-  prepare_npm_package_build "$package_dir"
   archive="$(cd "$package_dir" && $NPM pack --pack-destination "$workdir/release" --silent)"
   archive="${archive##*$'\n'}"
   [[ "$archive" == *.tgz && "$archive" != */* && -f "$workdir/release/$archive" ]] \
@@ -250,7 +226,7 @@ complete_release() {
   fi
 
   publish_cargo_package "$repo_root/packages/landstrip"
-  NPM="$NPM" "$NODE" scripts/update-npm-integrity.mjs "$version" "${extension_dirs[@]}"
+  NPM="$NPM" "$NODE" scripts/update-npm-integrity.mjs "$version"
   git add -- "${lock_files[@]}"
   if ! git diff --cached --quiet; then
     git commit -s -m "release: update npm package integrity metadata"
@@ -281,19 +257,9 @@ fi
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null)" \
   || die "not inside a Git repository"
 cd "$repo_root"
+lock_files=(package-lock.json)
 
 [[ -z "$(git status --porcelain)" ]] || die "working directory is not clean"
-
-extension_dirs=()
-while IFS= read -r extension_dir; do
-  extension_dirs+=("$extension_dir")
-done < <(scripts/test-extensions.sh --list)
-((${#extension_dirs[@]} > 0)) || die "no extension workspaces found"
-
-lock_files=(package-lock.json)
-for extension_dir in "${extension_dirs[@]}"; do
-  lock_files+=("$extension_dir/package-lock.json")
-done
 
 # Empty VERSION from make is still a set argv; treat blank as "latest tag".
 version="${1:-}"
@@ -421,10 +387,6 @@ if ((${#missing[@]} > 0)); then
 fi
 
 npm_package_dirs+=("$repo_root/packages/landstrip-cli" "$repo_root/packages/landstrip-api")
-for extension_dir in "${extension_dirs[@]}"; do
-  npm_package_dirs+=("$repo_root/$extension_dir")
-done
-
 printf '%s\n' "packing npm packages locally"
 for package_dir in "${npm_package_dirs[@]}"; do
   pack_npm_package "$package_dir"

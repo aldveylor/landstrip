@@ -47,7 +47,9 @@ impl ResolvedBackend {
         use crate::error::{Error, Mechanism};
 
         match self {
-            Self::Container => container::Sandbox::check_host(container::Isolation::Namespaces)?,
+            Self::Container => {
+                return container::Sandbox::check_host(container::Isolation::Namespaces);
+            }
             Self::Landlock => return container::Sandbox::check_host(container::Isolation::Shared),
             Self::Machine => kvm::Sandbox::probe().map_err(|error| {
                 Error::sandbox_setup(Mechanism::Kvm, error.into_boxed_dyn_error())

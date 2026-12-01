@@ -157,6 +157,7 @@ const LANDSTRIP_INTERNAL_CODES = new Set([
   'POLICY_DENY_READ_ALWAYS_UNSUPPORTED',
   'POLICY_DENY_WRITE_ALWAYS_UNSUPPORTED',
   'POLICY_LOCAL_BINDING_UNSUPPORTED',
+  'POLICY_APP_CONTAINER_TCP_PORTS_UNSUPPORTED',
   'POLICY_UNIX_SOCKET_UNSUPPORTED',
   'POLICY_UNIX_SOCKET_PATH',
   'POLICY_INVALID_PORT',
@@ -665,6 +666,7 @@ function resolveWriteRoots(writeRoots, baseDirectory) {
       addRoot(start);
       continue;
     }
+    const maxDepth = tail.split('/').length;
     const matcher = globToRegExp(normalizePathForComparison(lexical));
     const pending = [[start, 0]];
     let matched = false;
@@ -677,7 +679,7 @@ function resolveWriteRoots(writeRoots, baseDirectory) {
           addRoot(current);
           matched = true;
         }
-        if (metadata.isDirectory() && !metadata.isSymbolicLink()) {
+        if (depth < maxDepth && metadata.isDirectory() && !metadata.isSymbolicLink()) {
           for (const entry of readdirSync(current)) {
             pending.push([join(current, entry), depth + 1]);
           }
