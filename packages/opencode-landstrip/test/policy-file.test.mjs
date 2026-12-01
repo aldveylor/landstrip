@@ -6,7 +6,7 @@ import { basename, dirname, join } from 'node:path';
 import test from 'node:test';
 
 const require = createRequire(import.meta.url);
-const sharedPath = require.resolve('@landstrip/landstrip-api/shared');
+const sharedPath = require.resolve('@capmes/landstrip-api/shared');
 const { buildLandstripPolicy, serializeLandstripPolicy, writeLandstripPolicyFile } = require(
   sharedPath,
 );

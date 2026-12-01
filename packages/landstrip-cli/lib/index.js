@@ -6,33 +6,33 @@ const path = require('node:path');
 
 const packages = {
   'darwin-arm64': {
-    packageName: '@landstrip/landstrip-darwin-arm64',
+    packageName: '@capmes/landstrip-darwin-arm64',
     binary: 'bin/landstrip',
   },
   'darwin-x64': {
-    packageName: '@landstrip/landstrip-darwin-x64',
+    packageName: '@capmes/landstrip-darwin-x64',
     binary: 'bin/landstrip',
   },
   'linux-x64': {
-    packageName: '@landstrip/landstrip-linux-x64',
+    packageName: '@capmes/landstrip-linux-x64',
     binary: 'bin/landstrip',
   },
   'linux-arm64': {
-    packageName: '@landstrip/landstrip-linux-arm64',
+    packageName: '@capmes/landstrip-linux-arm64',
     binary: 'bin/landstrip',
   },
   'win32-x64': {
-    packageName: '@landstrip/landstrip-win32-x64',
+    packageName: '@capmes/landstrip-win32-x64',
     binary: 'bin/landstrip.exe',
   },
   'win32-arm64': {
-    packageName: '@landstrip/landstrip-win32-arm64',
+    packageName: '@capmes/landstrip-win32-arm64',
     binary: 'bin/landstrip.exe',
   },
 };
 
 const officialPackageNames = new Set([
-  '@landstrip/landstrip',
+  '@capmes/landstrip',
   ...Object.values(packages).map((value) => value.packageName),
 ]);
 
@@ -60,7 +60,7 @@ function binaryPath(platform = process.platform, arch = process.arch) {
   } catch (error) {
     throw new Error(
       `The landstrip binary package ${value.packageName} is not installed. ` +
-        'Reinstall @landstrip/landstrip with optional dependencies enabled.'
+        'Reinstall @capmes/landstrip with optional dependencies enabled.'
     );
   }
 
@@ -92,7 +92,7 @@ function binaryPath(platform = process.platform, arch = process.arch) {
     probe = parent;
   }
   throw new Error(
-    `Refusing to use landstrip binary outside official @landstrip/landstrip packages: ${filePath}`,
+    `Refusing to use landstrip binary outside official @capmes/landstrip packages: ${filePath}`,
   );
 }
 

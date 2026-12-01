@@ -71,7 +71,7 @@ impl Compat {
                 Some((_, answer)) => sandbox == *answer,
                 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
                 None if name == "rseq"
-                    && self.state.ctx.backend.resolve() == ResolvedLinuxBackend::Machine =>
+                    && self.state.ctx.resolved_backend == ResolvedLinuxBackend::Machine =>
                 {
                     sandbox == "ENOSYS"
                 }

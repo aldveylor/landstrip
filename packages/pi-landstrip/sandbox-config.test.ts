@@ -6,7 +6,7 @@ import {
   parseSandboxConfig,
   type SandboxConfig as BaseSandboxConfig,
   type SandboxConfigFile,
-} from '@landstrip/landstrip-api/shared';
+} from '@capmes/landstrip-api/shared';
 import {
   buildLandstripRunArgs,
   formatSandboxPromptGuidelines,

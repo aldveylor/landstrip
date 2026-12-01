@@ -21,7 +21,7 @@ import {
   parseLandstripTraps,
   readGrantScopesFor,
   writeGrantScopesFor,
-} from '@landstrip/landstrip-api/shared';
+} from '@capmes/landstrip-api/shared';
 
 import {
   SandboxConfigStore,

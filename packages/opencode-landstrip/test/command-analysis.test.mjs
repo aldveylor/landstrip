@@ -15,7 +15,7 @@ import {
   parseTrapStanza,
   querySeatbeltDenials,
   serializeTrapStanza,
-} from '@landstrip/landstrip-api/shared';
+} from '@capmes/landstrip-api/shared';
 
 test('extractDomainsFromCommand extracts unique domains from URLs in commands', () => {
   assert.deepEqual(extractDomainsFromCommand(''), []);

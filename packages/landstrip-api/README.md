@@ -1,13 +1,13 @@
-# @landstrip/landstrip-api
+# @capmes/landstrip-api
 
 TypeScript APIs for Landstrip. Requires Node.js ≥18 and depends on
-[`@landstrip/landstrip`](../landstrip-cli/README.md) to install the executable
+[`@capmes/landstrip`](../landstrip-cli/README.md) to install the executable
 for Linux, macOS, and Windows (x64/arm64).
 
 ## Install
 
 ```sh
-npm install --save-dev @landstrip/landstrip-api
+npm install --save-dev @capmes/landstrip-api
 ```
 
 ## Usage
@@ -26,7 +26,7 @@ limits.
 
 ```js
 const { execFileSync } = require('node:child_process');
-const { binaryPath } = require('@landstrip/landstrip-api');
+const { binaryPath } = require('@capmes/landstrip-api');
 
 execFileSync(
   binaryPath(),
@@ -53,8 +53,11 @@ execFileSync(
 - `parseSandboxConfig` and `deepMergeSandboxConfig` validate and merge
   `SandboxConfigFile` layers, including `macos.logTag` (forwarded by
   `buildLandstripPolicy`) and `linux.backend`
-  (`'auto' | 'container' | 'machine'`, passed as `--backend` to
-  `landstrip run`).
+  (`'auto' | 'container' | 'landlock' | 'machine'`, passed as `--backend` to
+  `landstrip run`). The default `'auto'` prefers `'container'` and falls
+  back to `'landlock'` if the container health check fails. Select `'machine'`
+  explicitly to use KVM. The `'landlock'` backend uses Landlock and
+  seccomp-notify in the caller's namespaces.
 - `decodeLandstripTrap`, `parseTrapStanza`, `serializeTrapStanza`,
   `isQueryTrap`, and `controlResponseStanza(queryId, action)` handle `--trap`
   stanzas; missing or unknown denial states normalize to `'info'`.
@@ -68,5 +71,5 @@ Run `make ci` from the repository root.
 
 ## License
 
-[Apache-2.0](LICENSE); native binaries installed through `@landstrip/landstrip`
+[Apache-2.0](LICENSE); native binaries installed through `@capmes/landstrip`
 are [LGPL-2.1-or-later](../landstrip/LICENSE).

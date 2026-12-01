@@ -188,6 +188,10 @@ impl DoctorReport {
     ))]
     pub(crate) fn with_backend(mut self, backend: crate::platform::ResolvedLinuxBackend) -> Self {
         self.backend = Some(backend);
+        if backend == crate::platform::ResolvedLinuxBackend::Landlock {
+            self.supported.process_isolation = false;
+            self.available.process_isolation = false;
+        }
         self
     }
 }

@@ -15,9 +15,9 @@ import {
   createProxyCredentials,
   createProxyEnvironment,
   startFilterProxy,
-} from '@landstrip/landstrip-api/proxy';
+} from '@capmes/landstrip-api/proxy';
 
-import type { LandstripLinuxBackend, LandstripTrap } from '@landstrip/landstrip-api';
+import type { LandstripLinuxBackend, LandstripTrap } from '@capmes/landstrip-api';
 import {
   type SandboxConfig,
   allowsAllDomains,
@@ -41,7 +41,7 @@ import {
   parseTrapStanza,
   querySeatbeltDenials,
   writeLandstripPolicyFile,
-} from '@landstrip/landstrip-api/shared';
+} from '@capmes/landstrip-api/shared';
 
 import {
   SandboxConfigStore,
@@ -475,7 +475,7 @@ const plugin: Plugin.Plugin = {
       if (!version) {
         landstripCheck = {
           ok: false,
-          reason: `landstrip was not found. Reinstall with: npm install @landstrip/landstrip-api`,
+          reason: `landstrip was not found. Reinstall with: npm install @capmes/landstrip-api`,
         };
         return landstripCheck;
       }
@@ -511,7 +511,7 @@ const plugin: Plugin.Plugin = {
       if (!check?.ok) {
         const reason = check?.reason ?? 'Unknown Landstrip installation error';
         await notifyOnce(`broken-installation:${reason}`, reason, 'error');
-        throw new Error(`Broken @landstrip/landstrip-api installation: ${reason}`);
+        throw new Error(`Broken @capmes/landstrip-api installation: ${reason}`);
       }
 
       if (!enabledNotified) {

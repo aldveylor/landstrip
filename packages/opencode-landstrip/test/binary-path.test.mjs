@@ -26,11 +26,11 @@ const cliManifest = JSON.parse(readFileSync(new URL('package.json', cliSource), 
 function apiFixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'landstrip-binary-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const apiDir = join(root, 'node_modules', '@landstrip', 'landstrip-api');
+  const apiDir = join(root, 'node_modules', '@capmes', 'landstrip-api');
   mkdirSync(apiDir, { recursive: true });
   writeFileSync(join(apiDir, 'package.json'), JSON.stringify(apiManifest));
   cpSync(new URL('lib/', apiSource), join(apiDir, 'lib'), { recursive: true });
-  const cliDir = join(root, 'node_modules', '@landstrip', 'landstrip');
+  const cliDir = join(root, 'node_modules', '@capmes', 'landstrip');
   mkdirSync(cliDir, { recursive: true });
   writeFileSync(join(cliDir, 'package.json'), JSON.stringify(cliManifest));
   cpSync(new URL('lib/', cliSource), join(cliDir, 'lib'), { recursive: true });
@@ -59,7 +59,7 @@ function linkPackage(fixture, directory) {
 }
 
 for (const name of Object.keys(cliManifest.optionalDependencies)) {
-  const [platform, arch] = name.slice('@landstrip/landstrip-'.length).split('-');
+  const [platform, arch] = name.slice('@capmes/landstrip-'.length).split('-');
   test(`binaryPath resolves the official ${platform}-${arch} package`, (t) => {
     const fixture = apiFixture(t);
     assert.equal(fixture.api.packageName(platform, arch), name);
@@ -99,7 +99,7 @@ for (const manifest of [{ name: apiManifest.name }, null, '{invalid JSON']) {
     symlinkSync(target, binary, 'file');
     assert.throws(
       () => fixture.api.binaryPath(),
-      /Refusing to use landstrip binary outside official @landstrip\/landstrip packages/,
+      /Refusing to use landstrip binary outside official @capmes\/landstrip packages/,
     );
   });
 }

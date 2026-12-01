@@ -12,7 +12,7 @@ import {
   createProxyUrl,
   createProxyEnvironment,
   startFilterProxy,
-} from '@landstrip/landstrip-api/proxy';
+} from '@capmes/landstrip-api/proxy';
 import { temporaryDirectory } from './test-util.ts';
 
 describe('proxy helpers in pi-landstrip', () => {

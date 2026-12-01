@@ -42,44 +42,44 @@ describe('package metadata', () => {
     );
     const version = apiPackage.version;
     const platformDependencies = {
-      '@landstrip/landstrip-darwin-arm64': version,
-      '@landstrip/landstrip-darwin-x64': version,
-      '@landstrip/landstrip-linux-x64': version,
-      '@landstrip/landstrip-linux-arm64': version,
-      '@landstrip/landstrip-win32-x64': version,
-      '@landstrip/landstrip-win32-arm64': version,
+      '@capmes/landstrip-darwin-arm64': version,
+      '@capmes/landstrip-darwin-x64': version,
+      '@capmes/landstrip-linux-x64': version,
+      '@capmes/landstrip-linux-arm64': version,
+      '@capmes/landstrip-win32-x64': version,
+      '@capmes/landstrip-win32-arm64': version,
     };
 
-    expect(cliPackage.name).toBe('@landstrip/landstrip');
+    expect(cliPackage.name).toBe('@capmes/landstrip');
     expect(cliPackage.version).toBe(version);
     expect(cliPackage.main).toBe('lib/index.js');
     expect(cliPackage.bin).toEqual({ landstrip: 'bin/landstrip.js' });
     expect(cliPackage.optionalDependencies).toEqual(platformDependencies);
-    expect(apiPackage.dependencies?.['@landstrip/landstrip']).toBe(version);
+    expect(apiPackage.dependencies?.['@capmes/landstrip']).toBe(version);
     expect(apiPackage.bin).toBeUndefined();
     expect(apiPackage.optionalDependencies).toBeUndefined();
 
     expect(extensionPackage.version).toBe(version);
     expect(extensionLock.version).toBe(version);
     expect(extensionLock.packages[''].version).toBe(version);
-    expect(extensionPackage.dependencies?.['@landstrip/landstrip-api']).toBe(`^${version}`);
-    expect(extensionLock.packages[''].dependencies?.['@landstrip/landstrip-api']).toBe(
+    expect(extensionPackage.dependencies?.['@capmes/landstrip-api']).toBe(`^${version}`);
+    expect(extensionLock.packages[''].dependencies?.['@capmes/landstrip-api']).toBe(
       `^${version}`,
     );
 
     for (const packageName of [
-      '@landstrip/landstrip-api',
-      '@landstrip/landstrip',
+      '@capmes/landstrip-api',
+      '@capmes/landstrip',
       ...Object.keys(platformDependencies),
     ]) {
       expectLockedPackage(extensionLock, packageName, version);
     }
-    const lockedApi = extensionLock.packages['node_modules/@landstrip/landstrip-api'];
+    const lockedApi = extensionLock.packages['node_modules/@capmes/landstrip-api'];
     expect(lockedApi.dependencies).toEqual(apiPackage.dependencies);
     expect(lockedApi.bin).toBeUndefined();
     expect(lockedApi.optionalDependencies).toBeUndefined();
     expect(
-      extensionLock.packages['node_modules/@landstrip/landstrip'].optionalDependencies,
+      extensionLock.packages['node_modules/@capmes/landstrip'].optionalDependencies,
     ).toEqual(cliPackage.optionalDependencies);
   });
 

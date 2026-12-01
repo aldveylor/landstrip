@@ -19,6 +19,9 @@ pub enum ProcProbe {
     NamespaceIsolation {
         host_pid: u32,
     },
+    SharedNamespaces {
+        namespaces: Box<[(String, PathBuf); 5]>,
+    },
     GroupIsolation {
         signal: bool,
     },
@@ -54,6 +57,14 @@ impl ProcProbe {
             Self::NamespaceIsolation { host_pid } => {
                 Self::check_tgkill_and_uring()?;
                 Self::check_pid_namespace(*host_pid)
+            }
+            Self::SharedNamespaces { namespaces } => {
+                for (name, expected) in namespaces.iter() {
+                    if std::fs::read_link(format!("/proc/self/ns/{name}"))? != *expected {
+                        return Err(ProbeError::broken(&format!("changed the {name} namespace")));
+                    }
+                }
+                Self::check_network_denied()
             }
             Self::GroupIsolation { signal } => groups::guard(Self::GroupTarget { signal: *signal }),
             Self::GroupTarget { signal } => groups::target(*signal),
@@ -103,6 +114,10 @@ impl ProcProbe {
         if tgid != Some(unsafe { libc::getpid() }) {
             return Err(ProbeError::broken("procfs Tgid does not match getpid"));
         }
+        Self::check_network_denied()
+    }
+
+    fn check_network_denied() -> ProbeResult {
         if UdpSocket::bind("127.0.0.1:0").is_ok() {
             return Err(ProbeError::broken("UDP bind succeeded without network"));
         }

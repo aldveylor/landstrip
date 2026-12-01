@@ -7,7 +7,7 @@ import {
   createProxyUrl,
   createProxyEnvironment,
   startFilterProxy,
-} from '@landstrip/landstrip-api/proxy';
+} from '@capmes/landstrip-api/proxy';
 
 test('PROXY_ENVIRONMENT_VARIABLES contains all standard proxy environment variables', () => {
   assert.deepEqual(

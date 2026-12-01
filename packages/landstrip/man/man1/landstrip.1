@@ -78,20 +78,22 @@ Remove restricted-user isolation and return to AppContainer.
 .Bl -tag -width Ds
 .It Fl -debug
 Enable debug logging.
-.It Fl -backend Ar auto|container|machine
+.It Fl -backend Ar auto|container|landlock|machine
 Linux only.
 Select the sandbox backend:
 .Va auto
-(default; uses
-.Va machine
-when
-.Pa /dev/kvm
-is accessible and falls back to
-.Va container ) ,
+(default, checks
 .Va container
-(Landlock and seccomp-notify), or
+first and falls back to
+.Va landlock
+if the container health check fails),
+.Va container
+(Landlock and seccomp-notify with namespaces),
+.Va landlock
+(Landlock and seccomp-notify in the caller's namespaces), or
 .Va machine
-(KVM).
+(KVM, explicit selection only).
+If both automatic candidates fail their health checks, the command is not launched.
 .It Fl V , Fl -version
 Print the version.
 .It Fl h , Fl -help
@@ -308,9 +310,12 @@ restricted to this host's sockets.
 .Ss Platform enforcement
 .Bl -tag -width Windows
 .It Linux
-Commands run in new user, PID, and mount namespaces with a private procfs and
-a PID-1 reaper that forwards termination signals and reaps all descendants
-on exit.
+The
+.Va container
+and
+.Va machine
+backends create user, PID, mount, and IPC namespaces with a private procfs
+and a PID-1 reaper that forwards termination signals and reaps descendants.
 On x86-64 and AArch64, the
 .Va machine
 backend runs each process unprivileged in a kernel-less KVM guest of the host
@@ -319,7 +324,16 @@ architecture
 with guest threads sharing memory across multiple vCPUs, while the
 .Va container
 backend enforces policy in-kernel with Landlock and a seccomp-notify broker.
-Both backends mediate filesystem and network system calls, report denials and
+The
+.Va landlock
+backend uses the same policy enforcement in the caller's namespaces and
+requires Landlock ABI 6 for signal and abstract Unix socket scoping.
+It shares the caller's process visibility, procfs, and IPC namespace.
+The supervisor reaps descendants on normal teardown, but detached descendants
+can survive a
+.Dv SIGKILL
+to the supervisor.
+All three backends mediate filesystem and network system calls, report denials and
 interactive
 .Fl -trap
 queries, and block service-manager sockets and io_uring.

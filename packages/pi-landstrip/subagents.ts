@@ -49,7 +49,7 @@ import {
   canonicalizePath,
   formatLandstripTraps,
   parseLandstripTraps,
-} from '@landstrip/landstrip-api/shared';
+} from '@capmes/landstrip-api/shared';
 import { Type } from 'typebox';
 
 import {

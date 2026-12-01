@@ -11,7 +11,7 @@ import {
   formatLandstripTraps,
   parseLandstripTraps,
   serializeTrapStanza,
-} from '@landstrip/landstrip-api/shared';
+} from '@capmes/landstrip-api/shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import {

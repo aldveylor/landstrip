@@ -6,7 +6,7 @@ OS-level sandboxing for Bash and process-backed agents in Pi ≥0.82.0 (Node.js
 ## Install
 
 ```sh
-pi install npm:pi-landstrip
+pi install npm:@capmes/pi-landstrip
 ```
 
 Unusable sandboxing fails closed; `--no-sandbox` or `enabled: false` permits
@@ -47,9 +47,8 @@ shell reads to `allowRead`:
 { "shell": { "readAccess": "policy" } }
 ```
 
-On Linux, `linux.backend` selects `"auto"` (default; uses `"machine"` when
-`/dev/kvm` is accessible, otherwise `"container"`), `"container"`, or
-`"machine"`.
+On Linux, `linux.backend` selects `"auto"` (default; checks `"container"` then
+`"landlock"`), `"container"`, `"landlock"`, or `"machine"` (explicit KVM).
 
 Worker boundaries:
 

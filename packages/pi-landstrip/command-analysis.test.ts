@@ -11,7 +11,7 @@ import {
   parseSeatbeltDenials,
   querySeatbeltDenials,
   serializeTrapStanza,
-} from '@landstrip/landstrip-api/shared';
+} from '@capmes/landstrip-api/shared';
 
 describe('command analysis and denial path extraction in pi-landstrip', () => {
   const cwd = '/workspace/test';

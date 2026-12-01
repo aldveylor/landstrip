@@ -4,6 +4,9 @@
 use crate::error::{Error as LandstripError, Mechanism};
 use crate::policy::AccessPolicy;
 use anyhow::Result;
+use nix::errno::Errno;
+use nix::sys::wait::{WaitStatus, waitpid};
+use nix::unistd::{ForkResult, fork};
 use seccompiler::{
     BpfProgram, SeccompAction, SeccompCmpArgLen, SeccompCmpOp, SeccompCondition, SeccompFilter,
     SeccompRule, TargetArch,
@@ -328,6 +331,41 @@ impl FilterSet {
             .ok_or_else(|| LandstripError::sandbox_setup(Mechanism::Seccomp, "listener missing"))?;
         Self::load_program(&self.eperm, 0)?;
         Ok(listener)
+    }
+
+    pub(super) fn probe_listener() -> Result<()> {
+        let program = Self::build_notify_filter([])?;
+        // Install the probe only in a throwaway child. Existing seccomp filters
+        // can reject NEW_LISTENER even when GET_ACTION_AVAIL reports support.
+        match unsafe { fork() }.map_err(LandstripError::supervise_errno)? {
+            ForkResult::Child => {
+                let code =
+                    match Self::load_program(&program, libc::SECCOMP_FILTER_FLAG_NEW_LISTENER) {
+                        Ok(_) => 0,
+                        Err(error) => LandstripError::find_in(&error)
+                            .and_then(LandstripError::errno)
+                            .and_then(|errno| u8::try_from(errno).ok())
+                            .map_or(255, i32::from),
+                    };
+                unsafe { libc::_exit(code) };
+            }
+            ForkResult::Parent { child } => loop {
+                let error = match waitpid(child, None) {
+                    Ok(WaitStatus::Exited(_, 0)) => return Ok(()),
+                    Ok(WaitStatus::Exited(_, errno @ 1..=254)) => LandstripError::sandbox_setup(
+                        Mechanism::Seccomp,
+                        io::Error::from_raw_os_error(errno),
+                    ),
+                    Ok(status) => LandstripError::sandbox_setup(
+                        Mechanism::Seccomp,
+                        format!("listener probe failed: {status:?}"),
+                    ),
+                    Err(Errno::EINTR) => continue,
+                    Err(error) => LandstripError::supervise_errno(error),
+                };
+                return Err(error.into());
+            },
+        }
     }
 
     fn build_errno_filter(

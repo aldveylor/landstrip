@@ -1016,9 +1016,10 @@ function parseSandboxConfig(value) {
       value.linux.backend !== undefined &&
       value.linux.backend !== 'auto' &&
       value.linux.backend !== 'container' &&
+      value.linux.backend !== 'landlock' &&
       value.linux.backend !== 'machine'
     ) {
-      throw new Error('linux.backend must be auto, container, or machine');
+      throw new Error('linux.backend must be auto, container, landlock, or machine');
     }
     config.linux = {};
     if (value.linux.backend !== undefined) {

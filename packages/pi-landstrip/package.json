@@ -1,5 +1,5 @@
 {
-  "name": "pi-landstrip",
+  "name": "@capmes/pi-landstrip",
   "version": "0.22.8",
   "description": "Sandboxed Bash and process-backed agents for Pi",
   "keywords": [
@@ -12,7 +12,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/landstrip/landstrip.git"
+    "url": "git+https://github.com/aldveylor/landstrip.git"
   },
   "files": [
     "dist/",
@@ -39,7 +39,7 @@
     "ci:test": "npm run test"
   },
   "dependencies": {
-    "@landstrip/landstrip-api": "^0.22.8",
+    "@capmes/landstrip-api": "^0.22.8",
     "jsonc-parser": "^3.3.1",
     "minimatch": "^11.0.9",
     "semver": "^7.8.6",
@@ -65,6 +65,9 @@
     "@earendil-works/pi-coding-agent": ">=0.82.0",
     "@earendil-works/pi-tui": "*",
     "typebox": "*"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "engines": {
     "node": ">=22.19.0"

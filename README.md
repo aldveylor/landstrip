@@ -6,7 +6,7 @@ Linux, Seatbelt on macOS, and AppContainer on Windows.
 ## Install
 
 ```sh
-npm install --save-dev @landstrip/landstrip
+npm install --save-dev @capmes/landstrip
 ```
 
 ## Usage
@@ -38,7 +38,7 @@ npx landstrip doctor
 See [landstrip(1)](packages/landstrip/man/man1/landstrip.1) for CLI options,
 policy rules, platform limits, denial reporting, and the trap transport. For
 TypeScript APIs, install
-[`@landstrip/landstrip-api`](packages/landstrip-api/README.md).
+[`@capmes/landstrip-api`](packages/landstrip-api/README.md).
 
 ## Packages
 

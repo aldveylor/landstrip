@@ -16,7 +16,9 @@ pub fn run(
     progress: &dyn Fn(Progress),
 ) -> Result<(), Failure> {
     match ctx.backend {
-        LinuxBackend::Container => Machine::<ContainerBroker>::run(config, ctx, progress),
+        LinuxBackend::Container | LinuxBackend::Landlock => {
+            Machine::<ContainerBroker>::run(config, ctx, progress)
+        }
         LinuxBackend::Machine => Machine::<KvmBroker>::run(config, ctx, progress),
         LinuxBackend::Auto => Machine::<Broker>::run(config, ctx, progress),
     }

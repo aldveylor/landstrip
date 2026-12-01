@@ -72,11 +72,11 @@ prepare_npm_package_build() {
     "$($NODE -p "require('$package_dir/package.json').name")"
   # Install packed CLI, API, and host binary so unpublished versions resolve locally.
   host_platform="$($NODE -e 'process.stdout.write(process.platform + "-" + process.arch)')"
-  host_pkg="$workdir/release/landstrip-landstrip-$host_platform-$version.tgz"
+  host_pkg="$workdir/release/capmes-landstrip-$host_platform-$version.tgz"
   [[ -f "$host_pkg" ]] || die "missing local platform tarball: $host_pkg"
   $NPM install --prefix "$package_dir" --workspaces=false --package-lock=false --ignore-scripts --no-save \
-    "$host_pkg" "$workdir/release/landstrip-landstrip-$version.tgz" \
-    "$workdir/release/landstrip-landstrip-api-$version.tgz"
+    "$host_pkg" "$workdir/release/capmes-landstrip-$version.tgz" \
+    "$workdir/release/capmes-landstrip-api-$version.tgz"
 }
 
 pack_npm_package() {

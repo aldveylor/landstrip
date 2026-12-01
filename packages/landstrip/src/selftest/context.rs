@@ -12,7 +12,7 @@ use super::probe::Probe;
     target_os = "linux",
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
-use crate::platform::LinuxBackend;
+use crate::platform::{LinuxBackend, ResolvedLinuxBackend};
 use hegel::DefaultGenerator;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -52,6 +52,11 @@ pub struct SandboxContext {
         any(target_arch = "x86_64", target_arch = "aarch64")
     ))]
     pub backend: LinuxBackend,
+    #[cfg(all(
+        target_os = "linux",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    ))]
+    pub resolved_backend: ResolvedLinuxBackend,
 }
 
 impl Default for SandboxContext {
@@ -70,6 +75,11 @@ impl Default for SandboxContext {
                 any(target_arch = "x86_64", target_arch = "aarch64")
             ))]
             backend: LinuxBackend::Auto,
+            #[cfg(all(
+                target_os = "linux",
+                any(target_arch = "x86_64", target_arch = "aarch64")
+            ))]
+            resolved_backend: ResolvedLinuxBackend::Container,
         }
     }
 }
@@ -229,6 +239,7 @@ impl SandboxContext {
     pub(super) fn with_backend(backend: LinuxBackend) -> Self {
         Self {
             backend,
+            resolved_backend: backend.resolve().0,
             ..Self::default()
         }
     }

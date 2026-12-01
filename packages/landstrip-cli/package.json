@@ -1,15 +1,15 @@
 {
-  "name": "@landstrip/landstrip",
+  "name": "@capmes/landstrip",
   "version": "0.22.8",
   "description": "Landstrip sandbox command-line executable",
   "license": "Apache-2.0",
-  "homepage": "https://github.com/landstrip/landstrip#readme",
+  "homepage": "https://github.com/aldveylor/landstrip#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/landstrip/landstrip.git"
+    "url": "git+https://github.com/aldveylor/landstrip.git"
   },
   "bugs": {
-    "url": "https://github.com/landstrip/landstrip/issues"
+    "url": "https://github.com/aldveylor/landstrip/issues"
   },
   "main": "lib/index.js",
   "bin": {
@@ -22,12 +22,12 @@
     "LICENSE"
   ],
   "optionalDependencies": {
-    "@landstrip/landstrip-darwin-arm64": "0.22.8",
-    "@landstrip/landstrip-darwin-x64": "0.22.8",
-    "@landstrip/landstrip-linux-x64": "0.22.8",
-    "@landstrip/landstrip-linux-arm64": "0.22.8",
-    "@landstrip/landstrip-win32-x64": "0.22.8",
-    "@landstrip/landstrip-win32-arm64": "0.22.8"
+    "@capmes/landstrip-darwin-arm64": "0.22.8",
+    "@capmes/landstrip-darwin-x64": "0.22.8",
+    "@capmes/landstrip-linux-x64": "0.22.8",
+    "@capmes/landstrip-linux-arm64": "0.22.8",
+    "@capmes/landstrip-win32-x64": "0.22.8",
+    "@capmes/landstrip-win32-arm64": "0.22.8"
   },
   "publishConfig": {
     "access": "public"

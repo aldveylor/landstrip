@@ -44,7 +44,7 @@ for package_dir in "${package_dirs[@]}"; do
     process.stdin.on("end", () => {
       const pkg = JSON.parse(data);
       if (pkg.name !== process.argv[1] || pkg.version !== process.argv[2] ||
-          pkg.repository?.url !== "git+https://github.com/landstrip/landstrip.git") {
+          pkg.repository?.url !== "git+https://github.com/aldveylor/landstrip.git") {
         console.error("tarball package metadata does not match tag:", process.argv[3]);
         process.exitCode = 1;
       }

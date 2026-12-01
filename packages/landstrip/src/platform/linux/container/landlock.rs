@@ -61,6 +61,16 @@ impl TryFrom<&AccessPolicy> for LandlockRuleset {
 }
 
 impl LandlockRuleset {
+    pub(super) fn probe_scopes() -> Result<()> {
+        Ruleset::default()
+            .set_compatibility(CompatLevel::HardRequirement)
+            .scope(Scope::AbstractUnixSocket | Scope::Signal)
+            .context("the landlock backend requires Landlock ABI 6 for signal and abstract socket scoping")?
+            .create()
+            .context("create a scoped Landlock ruleset")?;
+        Ok(())
+    }
+
     pub(super) fn probe() -> Result<()> {
         Ruleset::default()
             .set_compatibility(CompatLevel::HardRequirement)

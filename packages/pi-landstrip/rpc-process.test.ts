@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, parse } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { binaryPath } from '@landstrip/landstrip-api';
+import { binaryPath } from '@capmes/landstrip-api';
 import { expect, it } from 'vitest';
 
 import { RpcProcess } from './rpc-process.ts';

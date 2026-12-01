@@ -1,15 +1,15 @@
 {
-  "name": "@landstrip/landstrip-api",
+  "name": "@capmes/landstrip-api",
   "version": "0.22.8",
   "description": "TypeScript APIs for the Landstrip sandbox",
   "license": "Apache-2.0",
-  "homepage": "https://github.com/landstrip/landstrip#readme",
+  "homepage": "https://github.com/aldveylor/landstrip#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/landstrip/landstrip.git"
+    "url": "git+https://github.com/aldveylor/landstrip.git"
   },
   "bugs": {
-    "url": "https://github.com/landstrip/landstrip/issues"
+    "url": "https://github.com/aldveylor/landstrip/issues"
   },
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
@@ -33,7 +33,7 @@
     "LICENSE"
   ],
   "dependencies": {
-    "@landstrip/landstrip": "0.22.8",
+    "@capmes/landstrip": "0.22.8",
     "ipaddr.js": "^2.5.0",
     "picomatch": "^4.0.7"
   },

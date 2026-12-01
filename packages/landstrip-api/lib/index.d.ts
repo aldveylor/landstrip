@@ -212,7 +212,7 @@ export interface FeatureCapabilities {
 export interface DoctorReport {
   ok: boolean;
   platform: SandboxPlatform;
-  backend?: 'container' | 'machine';
+  backend?: Exclude<LandstripLinuxBackend, 'auto'>;
   supported: FeatureCapabilities;
   available: FeatureCapabilities;
   error?: string;
@@ -242,7 +242,7 @@ export interface SandboxNetworkConfig {
   deniedDomains: string[];
 }
 
-export type LandstripLinuxBackend = 'auto' | 'container' | 'machine';
+export type LandstripLinuxBackend = 'auto' | 'container' | 'landlock' | 'machine';
 
 export interface SandboxLinuxConfig {
   backend: LandstripLinuxBackend;

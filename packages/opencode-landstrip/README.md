@@ -5,8 +5,8 @@ OS-level sandboxing for AI commands in OpenCode ≥2.0.18.
 ## Install
 
 ```sh
-opencode plugin install opencode-landstrip          # project
-opencode plugin install opencode-landstrip --global # global
+opencode plugin install @capmes/opencode-landstrip          # project
+opencode plugin install @capmes/opencode-landstrip --global # global
 ```
 
 Installation registers both the server and TUI plugins. Unusable sandboxing
@@ -38,9 +38,8 @@ fields:
 
 Persistent approvals write to the active global or project file. Defaults allow
 project writes, deny sensitive-file writes, and block direct networking. On
-Linux, `linux.backend` selects `"auto"` (default; uses `"machine"` when
-`/dev/kvm` is accessible, otherwise `"container"`), `"container"`, or
-`"machine"`.
+Linux, `linux.backend` selects `"auto"` (default; checks `"container"` then
+`"landlock"`), `"container"`, `"landlock"`, or `"machine"` (explicit KVM).
 
 See [landstrip(1)](../landstrip/man/man1/landstrip.1) for policy rules, native
 traps, and platform limits.

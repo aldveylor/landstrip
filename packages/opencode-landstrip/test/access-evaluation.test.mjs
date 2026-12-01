@@ -9,7 +9,7 @@ import {
   isDomainAllowed,
   isPathReadAllowed,
   shouldPromptForWrite,
-} from '@landstrip/landstrip-api/shared';
+} from '@capmes/landstrip-api/shared';
 
 test('matchPathSpecificity ranks matching patterns by specificity', () => {
   const cwd = '/workspace/project';

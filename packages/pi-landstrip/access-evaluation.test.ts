@@ -11,7 +11,7 @@ import {
   sessionScopeFor,
   writeGrantScopesFor,
   readGrantScopesFor,
-} from '@landstrip/landstrip-api/shared';
+} from '@capmes/landstrip-api/shared';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 

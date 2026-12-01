@@ -5,7 +5,7 @@ import {
   resolveFilesystemPatterns,
   resolveFilesystemPolicy,
   serializeLandstripPolicy,
-} from '@landstrip/landstrip-api/shared';
+} from '@capmes/landstrip-api/shared';
 
 test('resolveFilesystemPatterns canonicalizes paths and glob patterns', () => {
   const baseDir = '/test/base';

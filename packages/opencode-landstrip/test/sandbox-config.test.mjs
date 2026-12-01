@@ -4,7 +4,7 @@ import {
   deepMergeSandboxConfig,
   mergeArray,
   parseSandboxConfig,
-} from '@landstrip/landstrip-api/shared';
+} from '@capmes/landstrip-api/shared';
 
 test('mergeArray returns base when override is undefined or empty', () => {
   assert.deepEqual(mergeArray(['a', 'b'], undefined), ['a', 'b']);
@@ -122,7 +122,7 @@ test('parseSandboxConfig rejects invalid types and enums', () => {
   );
   assert.throws(
     () => parseSandboxConfig({ linux: { backend: 'invalid' } }),
-    /linux\.backend must be auto, container, or machine/,
+    /linux\.backend must be auto, container, landlock, or machine/,
   );
   assert.throws(
     () => parseSandboxConfig({ windows: { appContainerMode: 'invalid' } }),

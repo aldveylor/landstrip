@@ -1,5 +1,5 @@
 {
-  "name": "opencode-landstrip",
+  "name": "@capmes/opencode-landstrip",
   "version": "0.22.8",
   "description": "OS-level AI command sandboxing for OpenCode with Landstrip",
   "keywords": [
@@ -11,7 +11,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/landstrip/landstrip.git"
+    "url": "git+https://github.com/aldveylor/landstrip.git"
   },
   "files": [
     "index.ts",
@@ -48,7 +48,7 @@
     "ci:test": "npm test"
   },
   "dependencies": {
-    "@landstrip/landstrip-api": "^0.22.8",
+    "@capmes/landstrip-api": "^0.22.8",
     "@opentui/core": ">=0.5.12",
     "@opentui/solid": ">=0.5.12",
     "semver": "^7.8.6",
@@ -72,6 +72,9 @@
     "@opencode/plugin": {
       "optional": true
     }
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "engines": {
     "opencode": ">=2.0.18"

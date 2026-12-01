@@ -51,7 +51,7 @@ import {
   type SandboxShellConfig,
   type SandboxWindowsConfig,
   type ShellReadAccess,
-} from '@landstrip/landstrip-api';
+} from '@capmes/landstrip-api';
 import {
   buildLandstripPolicy as assembleLandstripPolicy,
   allowsAllDomains,
@@ -93,13 +93,13 @@ import {
   extractNativeDeniedPath,
   extractNativeWriteDeniedPath,
   extractTrapBlockedPath,
-} from '@landstrip/landstrip-api/shared';
+} from '@capmes/landstrip-api/shared';
 import {
   type ProxyPortRange,
   createProxyCredentials,
   createProxyEnvironment,
   startFilterProxy,
-} from '@landstrip/landstrip-api/proxy';
+} from '@capmes/landstrip-api/proxy';
 
 export interface SandboxConfig extends BaseSandboxConfig {
   shell: SandboxShellConfig;

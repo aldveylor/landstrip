@@ -8,7 +8,7 @@ import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { parse as parseShell } from 'shell-quote';
-import { serializeTrapStanza } from '@landstrip/landstrip-api/shared';
+import { serializeTrapStanza } from '@capmes/landstrip-api/shared';
 
 import { packageRoot, transpile } from './helper.mjs';
 
@@ -25,10 +25,10 @@ async function withPlugin(options, run) {
 
   try {
     await mkdir(home, { recursive: true });
-    await mkdir(join(tempDir, 'node_modules', '@landstrip'), { recursive: true });
+    await mkdir(join(tempDir, 'node_modules', '@capmes'), { recursive: true });
     await symlink(
-      fileURLToPath(new URL('../', import.meta.resolve('@landstrip/landstrip-api'))),
-      join(tempDir, 'node_modules', '@landstrip', 'landstrip-api'),
+      fileURLToPath(new URL('../', import.meta.resolve('@capmes/landstrip-api'))),
+      join(tempDir, 'node_modules', '@capmes', 'landstrip-api'),
       'junction',
     );
     for (const dependency of ['semver', 'shell-quote']) {

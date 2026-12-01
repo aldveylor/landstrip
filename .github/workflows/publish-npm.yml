@@ -63,7 +63,7 @@ jobs:
         run: |
           smoke_dir="$(mktemp -d)"
           trap 'rm -rf "$smoke_dir"' EXIT
-          tar -xzf "$RUNNER_TEMP/npm-release/landstrip-landstrip-linux-x64-$VERSION.tgz" \
+          tar -xzf "$RUNNER_TEMP/npm-release/capmes-landstrip-linux-x64-$VERSION.tgz" \
             -C "$smoke_dir" package/bin/landstrip
           actual="$("$smoke_dir/package/bin/landstrip" --version)"
           test "$actual" = "landstrip $VERSION"

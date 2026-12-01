@@ -14,17 +14,19 @@ pub(crate) mod procfs;
 mod subreaper;
 pub(crate) mod supervise;
 
-use super::namespace::{ForkResult, Launch};
+use super::namespace::{ForkResult, Launch, NamespaceChild, clear_capabilities};
 use super::signals::ForwardSignals;
 use crate::error::{Error as LandstripError, Mechanism};
 use crate::platform::unix::close_inherited_fds;
 use crate::policy::{AccessPolicy, ReadAccess};
 use crate::trap::Trap;
 use crate::trap_fd::TrapFd;
-use anyhow::Result;
+use anyhow::{Context, Result, ensure};
 use filter::FilterSet;
 use landlock::LandlockRuleset;
 use nix::errno::Errno;
+use nix::sys::prctl;
+use nix::sys::signal::Signal;
 use nix::sys::socket::{ControlMessageOwned, MsgFlags, recvmsg, setsockopt, sockopt};
 use nix::unistd::Pid;
 use notify::NotificationChannel;
@@ -177,26 +179,103 @@ impl NotifySocket {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum Isolation {
+    Namespaces,
+    Shared,
+}
+
+enum Payload {
+    Namespaced(NamespaceChild),
+    Shared { parent: Pid },
+}
+
+enum Started {
+    Parent(Pid),
+    Child(Payload),
+}
+
+impl Isolation {
+    fn probe_landlock(self) -> Result<()> {
+        match self {
+            Self::Namespaces => LandlockRuleset::probe(),
+            Self::Shared => LandlockRuleset::probe_scopes(),
+        }
+    }
+
+    fn fork(self) -> Result<Started> {
+        match self {
+            Self::Namespaces => {
+                let namespace_error = |error: anyhow::Error| {
+                    LandstripError::sandbox_setup(
+                        Mechanism::Namespace,
+                        error.into_boxed_dyn_error(),
+                    )
+                };
+                let launch = Launch::new().map_err(namespace_error)?;
+                // The launcher is single-threaded and the child execs or _exits.
+                match unsafe { launch.fork() }.map_err(namespace_error)? {
+                    ForkResult::Parent { child } => Ok(Started::Parent(child)),
+                    ForkResult::Child(child) => Ok(Started::Child(Payload::Namespaced(child))),
+                }
+            }
+            Self::Shared => {
+                let parent = nix::unistd::getpid();
+                // The launcher is single-threaded and the child execs or _exits.
+                match unsafe { nix::unistd::fork() }.map_err(LandstripError::supervise_errno)? {
+                    nix::unistd::ForkResult::Parent { child } => Ok(Started::Parent(child)),
+                    nix::unistd::ForkResult::Child => {
+                        Ok(Started::Child(Payload::Shared { parent }))
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl Payload {
+    fn prepare(self) -> Result<()> {
+        match self {
+            Self::Namespaced(child) => child.spawn_tool(&[]).map_err(|error| {
+                LandstripError::sandbox_setup(Mechanism::Namespace, error.into_boxed_dyn_error())
+                    .into()
+            }),
+            Self::Shared { parent } => Self::prepare_shared(parent)
+                .map_err(|error| LandstripError::supervise(error.into_boxed_dyn_error()).into()),
+        }
+    }
+
+    fn prepare_shared(parent: Pid) -> Result<()> {
+        prctl::set_no_new_privs().context("set no_new_privs")?;
+        clear_capabilities()?;
+        prctl::set_pdeathsig(Signal::SIGKILL).context("set payload parent-death signal")?;
+        ensure!(
+            nix::unistd::getppid() == parent,
+            "sandbox supervisor exited"
+        );
+        nix::unistd::setsid().context("isolate sandbox session and process group")?;
+        prctl::set_dumpable(true).context("restore broker ptrace access")?;
+        Ok(())
+    }
+}
+
 pub(super) struct Sandbox;
 
 impl Sandbox {
-    pub(super) fn probe() -> Result<()> {
-        LandlockRuleset::probe()?;
-        NotificationChannel::ensure_supported()
-    }
-
-    pub(super) fn check_host() -> crate::error::Result<()> {
-        LandlockRuleset::probe().map_err(|error| {
+    pub(super) fn check_host(isolation: Isolation) -> crate::error::Result<()> {
+        isolation.probe_landlock().map_err(|error| {
             LandstripError::sandbox_setup(Mechanism::Landlock, error.into_boxed_dyn_error())
         })?;
-        NotificationChannel::ensure_supported().map_err(|error| {
-            if let Some(LandstripError::SandboxSetupFailed { .. }) = LandstripError::find_in(&error)
-            {
-                LandstripError::sandbox_setup(Mechanism::Seccomp, error.to_string())
-            } else {
+        Self::probe_seccomp().map_err(|error| {
+            error.downcast::<LandstripError>().unwrap_or_else(|error| {
                 LandstripError::sandbox_setup(Mechanism::Seccomp, error.into_boxed_dyn_error())
-            }
+            })
         })
+    }
+
+    fn probe_seccomp() -> Result<()> {
+        NotificationChannel::ensure_supported()?;
+        FilterSet::probe_listener()
     }
 
     #[allow(
@@ -204,6 +283,7 @@ impl Sandbox {
         reason = "broker setup and fork branches share one lifecycle"
     )]
     pub(super) fn execute(
+        isolation: Isolation,
         policy: &AccessPolicy,
         cwd: &Path,
         tool: &OsStr,
@@ -212,6 +292,11 @@ impl Sandbox {
         inherited_fds: &[RawFd],
     ) -> Result<i32> {
         NotificationChannel::ensure_supported()?;
+        if matches!(isolation, Isolation::Shared) {
+            LandlockRuleset::probe_scopes().map_err(|error| {
+                LandstripError::sandbox_setup(Mechanism::Landlock, error.into_boxed_dyn_error())
+            })?;
+        }
 
         let needs_filesystem = !policy.write_roots.is_empty()
             || !policy.write_denials.roots.is_empty()
@@ -222,26 +307,15 @@ impl Sandbox {
 
         let filters = FilterSet::new(policy, SyscallClass::notified(policy, needs_filesystem))?;
         let (mut parent, mut child_sock) = NotifySocket::pair()?;
-        let launch = Launch::new().map_err(|error| {
-            LandstripError::sandbox_setup(Mechanism::Namespace, error.into_boxed_dyn_error())
-        })?;
         let mut subreaper = Subreaper::acquire()?;
 
-        let fork_result = unsafe { launch.fork() }.map_err(|error| {
-            LandstripError::sandbox_setup(Mechanism::Namespace, error.into_boxed_dyn_error())
-        })?;
-        match fork_result {
-            ForkResult::Child(child) => {
+        match isolation.fork()? {
+            Started::Child(child) => {
                 drop(parent);
                 let mut handed_off = false;
 
                 let result = (|| -> Result<()> {
-                    child.spawn_tool(&[]).map_err(|error| {
-                        LandstripError::sandbox_setup(
-                            Mechanism::Namespace,
-                            error.into_boxed_dyn_error(),
-                        )
-                    })?;
+                    child.prepare()?;
                     std::env::set_current_dir(cwd)
                         .map_err(|error| LandstripError::launch(tool, error))?;
                     LandlockRuleset::try_from(policy)?.enforce()?;
@@ -275,7 +349,7 @@ impl Sandbox {
 
                 unsafe { libc::_exit(127) }
             }
-            ForkResult::Parent { child } => {
+            Started::Parent(child) => {
                 subreaper.track_descendants();
                 drop(child_sock);
                 let mut signals = ForwardSignals::new(child)

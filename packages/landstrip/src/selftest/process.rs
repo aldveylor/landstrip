@@ -63,6 +63,25 @@ impl Process {
             "filesystem": { "allowRead": ["/"] },
             "network": {}
         })];
+        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        if self.state.ctx.resolved_backend == crate::platform::ResolvedLinuxBackend::Landlock {
+            let namespaces = ["user", "pid", "mnt", "ipc", "net"].map(|name| {
+                let target = std::fs::read_link(format!("/proc/self/ns/{name}"))
+                    .require("read host namespace");
+                (name.to_owned(), target)
+            });
+            assert_eq!(
+                self.state.probe(
+                    &pol,
+                    ProcProbe::SharedNamespaces {
+                        namespaces: Box::new(namespaces),
+                    }
+                ),
+                ProbeOutcome::Allowed,
+                "landlock changed namespaces or failed to enforce the network policy"
+            );
+            return;
+        }
         let probe = ProcProbe::NamespaceIsolation {
             host_pid: std::process::id(),
         };
@@ -92,6 +111,13 @@ impl Process {
     #[rule]
     fn daemon_and_orphan_lifetime(&mut self, tc: TestCase) {
         let case = tc.draw(gs::default::<LifetimeCase>());
+        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        if self.state.ctx.resolved_backend == crate::platform::ResolvedLinuxBackend::Landlock
+            && matches!(case, LifetimeCase::DaemonCancel)
+        {
+            // An uncatchable signal stops the subreaper before it can clean up orphans.
+            return;
+        }
         let pol_file = self.state.root.join("writable/lifetime_pol.json");
         let pol_json = json!({
             "filesystem": { "allowRead": ["/"], "allowWrite": ["/dev/null"] },

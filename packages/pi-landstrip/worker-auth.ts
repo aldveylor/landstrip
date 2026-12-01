@@ -3,7 +3,7 @@
 
 import type { AuthResult } from '@earendil-works/pi-ai';
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent';
-import { canonicalizeHost } from '@landstrip/landstrip-api/shared';
+import { canonicalizeHost } from '@capmes/landstrip-api/shared';
 
 type ExtensionModel = NonNullable<ExtensionContext['model']>;
 

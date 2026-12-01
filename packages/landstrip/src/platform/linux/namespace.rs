@@ -158,11 +158,6 @@ fn mount_filesystems() -> Result<()> {
 }
 
 fn drop_capabilities() -> Result<()> {
-    #[repr(C)]
-    struct CapHeader {
-        version: u32,
-        pid: i32,
-    }
     for capability in 0..64 {
         let present = unsafe { libc::prctl(libc::PR_CAPBSET_READ, capability, 0, 0, 0) };
         if present < 0 {
@@ -178,6 +173,15 @@ fn drop_capabilities() -> Result<()> {
                 .context("drop namespace capability bounding set")?;
         }
     }
+    clear_capabilities()
+}
+
+pub(super) fn clear_capabilities() -> Result<()> {
+    #[repr(C)]
+    struct CapHeader {
+        version: u32,
+        pid: i32,
+    }
     Errno::result(unsafe {
         libc::prctl(
             libc::PR_CAP_AMBIENT,
@@ -188,7 +192,7 @@ fn drop_capabilities() -> Result<()> {
         )
     })
     .map(drop)
-    .context("clear namespace ambient capabilities")?;
+    .context("clear ambient capabilities")?;
 
     let header = CapHeader {
         version: 0x2008_0522,
@@ -197,8 +201,7 @@ fn drop_capabilities() -> Result<()> {
     let data = [0_u32; 6];
     let rc = unsafe { libc::syscall(libc::SYS_capset, &raw const header, data.as_ptr()) };
     if rc < 0 {
-        return Err(std::io::Error::last_os_error())
-            .context("clear namespace process capabilities");
+        return Err(std::io::Error::last_os_error()).context("clear process capabilities");
     }
     Ok(())
 }

@@ -19,29 +19,29 @@ test('package metadata matches the Landstrip release', () => {
   const cliPackage = readJson(new URL('../../landstrip-cli/package.json', import.meta.url));
   const version = apiPackage.version;
   const platformDependencies = {
-    '@landstrip/landstrip-darwin-arm64': version,
-    '@landstrip/landstrip-darwin-x64': version,
-    '@landstrip/landstrip-linux-x64': version,
-    '@landstrip/landstrip-linux-arm64': version,
-    '@landstrip/landstrip-win32-x64': version,
-    '@landstrip/landstrip-win32-arm64': version,
+    '@capmes/landstrip-darwin-arm64': version,
+    '@capmes/landstrip-darwin-x64': version,
+    '@capmes/landstrip-linux-x64': version,
+    '@capmes/landstrip-linux-arm64': version,
+    '@capmes/landstrip-win32-x64': version,
+    '@capmes/landstrip-win32-arm64': version,
   };
 
-  assert.equal(cliPackage.name, '@landstrip/landstrip');
+  assert.equal(cliPackage.name, '@capmes/landstrip');
   assert.equal(cliPackage.version, version);
   assert.equal(cliPackage.main, 'lib/index.js');
   assert.deepEqual(cliPackage.bin, { landstrip: 'bin/landstrip.js' });
   assert.deepEqual(cliPackage.optionalDependencies, platformDependencies);
-  assert.equal(apiPackage.dependencies?.['@landstrip/landstrip'], version);
+  assert.equal(apiPackage.dependencies?.['@capmes/landstrip'], version);
   assert.equal(apiPackage.bin, undefined);
   assert.equal(apiPackage.optionalDependencies, undefined);
 
   assert.equal(extensionPackage.version, version);
   assert.equal(extensionLock.version, version);
   assert.equal(extensionLock.packages[''].version, version);
-  assert.equal(extensionPackage.dependencies?.['@landstrip/landstrip-api'], `^${version}`);
+  assert.equal(extensionPackage.dependencies?.['@capmes/landstrip-api'], `^${version}`);
   assert.equal(
-    extensionLock.packages[''].dependencies?.['@landstrip/landstrip-api'],
+    extensionLock.packages[''].dependencies?.['@capmes/landstrip-api'],
     `^${version}`,
   );
   assert.equal(extensionPackage.dependencies?.['@opentui/core'], '>=0.5.12');
@@ -58,18 +58,18 @@ test('package metadata matches the Landstrip release', () => {
   assert.equal(extensionLock.packages['node_modules/@opentui/keymap'], undefined);
 
   for (const packageName of [
-    '@landstrip/landstrip-api',
-    '@landstrip/landstrip',
+    '@capmes/landstrip-api',
+    '@capmes/landstrip',
     ...Object.keys(platformDependencies),
   ]) {
     assertLockedPackage(extensionLock, packageName, version);
   }
-  const lockedApi = extensionLock.packages['node_modules/@landstrip/landstrip-api'];
+  const lockedApi = extensionLock.packages['node_modules/@capmes/landstrip-api'];
   assert.deepEqual(lockedApi.dependencies, apiPackage.dependencies);
   assert.equal(lockedApi.bin, undefined);
   assert.equal(lockedApi.optionalDependencies, undefined);
   assert.deepEqual(
-    extensionLock.packages['node_modules/@landstrip/landstrip'].optionalDependencies,
+    extensionLock.packages['node_modules/@capmes/landstrip'].optionalDependencies,
     cliPackage.optionalDependencies,
   );
 });

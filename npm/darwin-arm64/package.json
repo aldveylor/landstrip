@@ -1,12 +1,12 @@
 {
-  "name": "@landstrip/landstrip-darwin-arm64",
+  "name": "@capmes/landstrip-darwin-arm64",
   "version": "0.22.8",
   "description": "macOS arm64 binary for landstrip",
   "license": "LGPL-2.1-or-later",
-  "homepage": "https://github.com/landstrip/landstrip#readme",
+  "homepage": "https://github.com/aldveylor/landstrip#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/landstrip/landstrip.git"
+    "url": "git+https://github.com/aldveylor/landstrip.git"
   },
   "os": [
     "darwin"

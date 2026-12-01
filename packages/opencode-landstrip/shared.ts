@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) Jarkko Sakkinen 2026
 
-import { binaryPath } from '@landstrip/landstrip-api';
+import { binaryPath } from '@capmes/landstrip-api';
 import {
   deepMergeSandboxConfig,
   isRecord,
   mergeArray,
   parseSandboxConfig,
-} from '@landstrip/landstrip-api/shared';
-import type { SandboxConfig, SandboxConfigOverrides } from '@landstrip/landstrip-api/shared';
+} from '@capmes/landstrip-api/shared';
+import type { SandboxConfig, SandboxConfigOverrides } from '@capmes/landstrip-api/shared';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
